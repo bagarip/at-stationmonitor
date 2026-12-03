@@ -127,15 +127,14 @@ const error_msg_no_journeys = "No journeys found";
 
 var loadedFlag = false;
 
-var last_response = "";
-var last_minutes = "";
+var journeysObj;
+var last_response = null;
+var last_minutes = null;
 
 var root = document.querySelector(":root");
 // #endregion
 
 window.addEventListener("load", (event) => {
-  if (show_direction == false) document.styleSheets[0].insertRule(".direction { display: none; }", 0);
-
   if (font_size !== undefined) document.body.style.setProperty("font-size", font_size);
 
   if (background_color !== undefined) root.style.setProperty("--background-color", ConvertHEX(background_color));
@@ -266,19 +265,18 @@ function UpdateTable(response) {
     if (show_platform) headerRow.appendChild(headerCell5);
     headerRow.classList.add("header");
     tableBody.appendChild(headerRow);
-    table.appendChild(tableBody);
 
     if (board_type == "dep") {
-      headerCell0.innerHTML = "Dep";
-      headerCell4.innerHTML = "To";
+      headerCell0.textContent = "Dep";
+      headerCell4.textContent = "To";
     } else {
-      headerCell0.innerHTML = "Arr";
-      headerCell4.innerHTML = "From";
+      headerCell0.textContent = "Arr";
+      headerCell4.textContent = "From";
     }
-    headerCell1.innerHTML = "Current";
-    headerCell2.innerHTML = "Time";
-    headerCell3.innerHTML = "Line";
-    headerCell5.innerHTML = "Pt.";
+    headerCell1.textContent = "Current";
+    headerCell2.textContent = "Time";
+    headerCell3.textContent = "Line";
+    headerCell5.textContent = "Pt.";
   }
 
   for (let i = 0; i < num_journeys; i++) {
@@ -302,7 +300,7 @@ function UpdateTable(response) {
     dataRow.appendChild(dataCell1);
     dataRow.appendChild(dataCell2);
     if (show_line) dataRow.appendChild(dataCell3);
-    dataRow.appendChild(dataCell4);
+    if (show_direction) dataRow.appendChild(dataCell4);
     if (show_platform) dataRow.appendChild(dataCell5);
     dataRow.classList.add("row");
     dataCell0.classList.add("cell", "minutes-left");
@@ -312,7 +310,6 @@ function UpdateTable(response) {
     dataCell4.classList.add("cell", "direction");
     dataCell5.classList.add("cell", "platform");
     tableBody.appendChild(dataRow);
-    table.appendChild(tableBody);
 
     let minutes_left;
 
@@ -341,22 +338,21 @@ function UpdateTable(response) {
     dataCell4.textContent = direction;
     dataCell5.textContent = platform;
   }
+  table.appendChild(tableBody);
   // Delete old table
   const myTable = document.getElementById("table");
   if (myTable != null) myTable.remove();
   // Add new table
   document.getElementById("tableContainer").appendChild(table);
+  last_minutes = new Date().getMinutes();
   loadedFlag = 1;
 }
 
 function GetLatestTime() {
-  const timestamp = Date.now();
-  const date = new Date(timestamp);
-  // var _current_hours = date.getHours();
-  var _current_minutes = date.getMinutes();
+  const date = new Date();
+  const _current_minutes = date.getMinutes();
 
-  if (_current_minutes != last_minutes && last_response != "") {
-    // console.log(last_response);
+  if (_current_minutes !== last_minutes && last_response !== null) {
     UpdateTable(last_response);
     last_minutes = _current_minutes;
   }
