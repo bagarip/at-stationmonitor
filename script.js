@@ -53,7 +53,8 @@ if (urlParams.has("additional_time")) {
   set_additional_time = urlParams.get("additional_time");
 }
 if (urlParams.has("update_interval")) {
-  update_interval = urlParams.get("update_interval") * 1000;
+  const interval = Number(urlParams.get("update_interval"));
+  if (Number.isFinite(interval) && interval >= 1) update_interval = interval * 1000;
 }
 if (urlParams.has("show_clock")) {
   if (urlParams.get("show_clock") == "true") {
@@ -100,55 +101,54 @@ if (urlParams.has("board_type")) {
 // #region Variables
 const url_scotty =
   "https://fahrplan.oebb.at/bin/stboard.exe/dn?L=vs_scotty.vs_liveticker&tickerID=dep&start=yes&eqstops=" +
-  eq_stops +
+  encodeURIComponent(eq_stops) +
   "&evaId=" +
-  departure_station +
+  encodeURIComponent(departure_station) +
   "&dirInput=" +
-  destination_station +
+  encodeURIComponent(destination_station) +
   "&showJourneys=" +
-  set_num_journeys +
+  encodeURIComponent(set_num_journeys) +
   "&maxJourneys=" +
-  set_num_journeys +
+  encodeURIComponent(set_num_journeys) +
   "&additionalTime=" +
-  set_additional_time +
+  encodeURIComponent(set_additional_time) +
   "&productsFilter=" +
-  products_filter +
+  encodeURIComponent(products_filter) +
   "&boardType=" +
-  board_type +
+  encodeURIComponent(board_type) +
   "&outputMode=tickerDataOnly";
 
 const error_msg_departure_station_missing =
   'Departure station must be stated in the URL: "/local/oebb-monitor/index.html?departure_station=1234567"';
 
-const error_msg_departure_station_not_edited = "Change &ltYOUR_STATION_ID&gt to your ÖBB station ID in the URL";
+const error_msg_departure_station_not_edited = "Change <YOUR_STATION_ID> to your ÖBB station ID in the URL";
 
 const error_msg_no_journeys = "No journeys found";
 
 var loadedFlag = false;
 
-var last_response = "";
-var last_minutes = "";
+var journeysObj;
+var last_response = null;
+var last_minutes = null;
 
 var root = document.querySelector(":root");
 // #endregion
 
 window.addEventListener("load", (event) => {
-  if (show_direction == false) document.styleSheets[0].insertRule(".direction { display: none; }", 0);
-
   if (font_size !== undefined) document.body.style.setProperty("font-size", font_size);
 
   if (background_color !== undefined) root.style.setProperty("--background-color", ConvertHEX(background_color));
   if (font_color !== undefined) root.style.setProperty("--font-color", ConvertHEX(font_color));
 
-  document.getElementById("current_time").innerHTML = "";
+  document.getElementById("current_time").textContent = "";
 
   if (!urlParams.has("departure_station")) {
-    document.getElementById("current_time").innerHTML = error_msg_departure_station_missing;
+    document.getElementById("current_time").textContent = error_msg_departure_station_missing;
     console.error(error_msg_departure_station_missing);
     return;
   }
   if (departure_station == "<YOUR_STATION_ID>") {
-    document.getElementById("current_time").innerHTML = error_msg_departure_station_not_edited;
+    document.getElementById("current_time").textContent = error_msg_departure_station_not_edited;
     console.error(error_msg_departure_station_not_edited);
     return;
   }
@@ -157,52 +157,56 @@ window.addEventListener("load", (event) => {
   CallAPI();
 });
 
-function pollForJourneysObj() {
-  if (typeof journeysObj === "undefined") {
-    setTimeout(pollForJourneysObj, 1000);
-    return;
-  }
-  // console.log(journeysObj);
+function RemoveScottyScript() {
+  const oldScript = document.querySelector("script[data-id='scotty_jsonp']");
+  if (oldScript) oldScript.remove();
+}
+
+function HandleResponse() {
   setTimeout(CallAPI, update_interval);
 
-  document.getElementById("info").innerHTML = "";
+  if (typeof journeysObj === "undefined") {
+    document.getElementById("info").textContent = "update failed";
+    RemoveScottyScript();
+    return;
+  }
 
-  if (journeysObj != last_response) {
+  document.getElementById("info").textContent = "";
+
+  if (JSON.stringify(journeysObj) !== JSON.stringify(last_response)) {
     UpdateTable(journeysObj);
     last_response = journeysObj;
-    // console.log(journeysObj);
   }
 
   journeysObj = undefined;
-  const oldScripts = document.querySelector("script[data-id='scotty_jsonp']");
-  if (oldScripts) {
-    oldScripts.remove();
-  }
+  RemoveScottyScript();
+}
+
+function HandleRequestError() {
+  document.getElementById("info").textContent = "update failed";
+  RemoveScottyScript();
+  setTimeout(CallAPI, update_interval);
 }
 
 function CallAPI() {
   var scriptElt = document.createElement("script");
   scriptElt.setAttribute("data-id", "scotty_jsonp");
+  scriptElt.onload = HandleResponse;
+  scriptElt.onerror = HandleRequestError;
   scriptElt.src = url_scotty;
   document.body.appendChild(scriptElt);
 
-  document.getElementById("info").innerHTML = "updating";
-
-  setTimeout(pollForJourneysObj, 1000);
+  document.getElementById("info").textContent = "updating";
 }
 
 function CalculateTimeLeft(_dep_time) {
   const _dep_hours = parseInt(_dep_time.slice(0, 2));
   const _dep_minutes = parseInt(_dep_time.slice(3));
 
-  const timestamp = Date.now();
-  const date = new Date(timestamp);
-  const _current_hours = date.getHours();
-  const _current_minutes = date.getMinutes();
-
-  var _minutes_left = 60 * (_dep_hours - _current_hours);
-  if (_minutes_left < 0) _minutes_left += 60 * 24;
-  _minutes_left += _dep_minutes - _current_minutes;
+  const date = new Date();
+  let _minutes_left = _dep_hours * 60 + _dep_minutes - (date.getHours() * 60 + date.getMinutes());
+  // Departure times are same-day HH:MM; a large negative gap means the departure is after midnight
+  if (_minutes_left < -12 * 60) _minutes_left += 24 * 60;
 
   return _minutes_left;
 }
@@ -220,16 +224,16 @@ function GetCurrentTimeInHH_MMFormat() {
 }
 
 function UpdateTable(response) {
-  json_data = response;
+  const json_data = response;
   // Use JSON data
   if (json_data.journey == undefined) {
-    document.getElementById("current_time").innerHTML = error_msg_no_journeys;
+    document.getElementById("current_time").textContent = error_msg_no_journeys;
     return;
   }
   const num_journeys = json_data.journey.length;
 
   if (show_clock == true) {
-    document.getElementById("current_time").innerHTML = GetCurrentTimeInHH_MMFormat();
+    document.getElementById("current_time").textContent = GetCurrentTimeInHH_MMFormat();
   }
   // create table element
   var table = document.createElement("table");
@@ -261,26 +265,25 @@ function UpdateTable(response) {
     if (show_platform) headerRow.appendChild(headerCell5);
     headerRow.classList.add("header");
     tableBody.appendChild(headerRow);
-    table.appendChild(tableBody);
 
     if (board_type == "dep") {
-      headerCell0.innerHTML = "Dep";
-      headerCell4.innerHTML = "To";
+      headerCell0.textContent = "Dep";
+      headerCell4.textContent = "To";
     } else {
-      headerCell0.innerHTML = "Arr";
-      headerCell4.innerHTML = "From";
+      headerCell0.textContent = "Arr";
+      headerCell4.textContent = "From";
     }
-    headerCell1.innerHTML = "Current";
-    headerCell2.innerHTML = "Time";
-    headerCell3.innerHTML = "Line";
-    headerCell5.innerHTML = "Pt.";
+    headerCell1.textContent = "Current";
+    headerCell2.textContent = "Time";
+    headerCell3.textContent = "Line";
+    headerCell5.textContent = "Pt.";
   }
 
   for (let i = 0; i < num_journeys; i++) {
     // Get data from JSON
     const scheduled_departure_time = json_data.journey[i].ti;
-    const actual_departure_time = json_data.journey[i].rt.dlt;
-    const status = json_data.journey[i].rt.status;
+    const actual_departure_time = json_data.journey[i].rt?.dlt;
+    const status = json_data.journey[i].rt?.status;
     const line = json_data.journey[i].pr;
     const direction = json_data.journey[i].st;
     const platform = json_data.journey[i].tr;
@@ -297,7 +300,7 @@ function UpdateTable(response) {
     dataRow.appendChild(dataCell1);
     dataRow.appendChild(dataCell2);
     if (show_line) dataRow.appendChild(dataCell3);
-    dataRow.appendChild(dataCell4);
+    if (show_direction) dataRow.appendChild(dataCell4);
     if (show_platform) dataRow.appendChild(dataCell5);
     dataRow.classList.add("row");
     dataCell0.classList.add("cell", "minutes-left");
@@ -307,13 +310,14 @@ function UpdateTable(response) {
     dataCell4.classList.add("cell", "direction");
     dataCell5.classList.add("cell", "platform");
     tableBody.appendChild(dataRow);
-    table.appendChild(tableBody);
+
+    let minutes_left;
 
     // Check if train is late
     if (actual_departure_time != undefined) {
       if (status == "Ausfall") {
         // Train cancelled
-        dataCell1.innerHTML = "Ausfall";
+        dataCell1.textContent = "Ausfall";
         dataCell2.style.textDecoration = "line-through solid";
         dataCell3.style.textDecoration = "line-through solid";
         dataCell4.style.textDecoration = "line-through solid";
@@ -321,35 +325,34 @@ function UpdateTable(response) {
         minutes_left = CalculateTimeLeft(scheduled_departure_time);
       } else {
         // Train late
-        dataCell1.innerHTML = actual_departure_time;
+        dataCell1.textContent = actual_departure_time;
         minutes_left = CalculateTimeLeft(actual_departure_time);
       }
     } else {
       // Train on time
       minutes_left = CalculateTimeLeft(scheduled_departure_time);
     }
-    dataCell0.innerHTML = minutes_left;
-    dataCell2.innerHTML = scheduled_departure_time;
-    dataCell3.innerHTML = line;
-    dataCell4.innerHTML = direction;
-    dataCell5.innerHTML = platform;
+    dataCell0.textContent = minutes_left;
+    dataCell2.textContent = scheduled_departure_time;
+    dataCell3.textContent = line;
+    dataCell4.textContent = direction;
+    dataCell5.textContent = platform;
   }
+  table.appendChild(tableBody);
   // Delete old table
   const myTable = document.getElementById("table");
   if (myTable != null) myTable.remove();
   // Add new table
   document.getElementById("tableContainer").appendChild(table);
+  last_minutes = new Date().getMinutes();
   loadedFlag = 1;
 }
 
 function GetLatestTime() {
-  const timestamp = Date.now();
-  const date = new Date(timestamp);
-  // var _current_hours = date.getHours();
-  var _current_minutes = date.getMinutes();
+  const date = new Date();
+  const _current_minutes = date.getMinutes();
 
-  if (_current_minutes != last_minutes && last_response != "") {
-    // console.log(last_response);
+  if (_current_minutes !== last_minutes && last_response !== null) {
     UpdateTable(last_response);
     last_minutes = _current_minutes;
   }
