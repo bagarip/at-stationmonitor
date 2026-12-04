@@ -15,9 +15,10 @@ font_size (optional) ... defines the font size of every element
 */
 
 // #region Set default parameters
+const DEFAULT_PRODUCTS_FILTER = "1011111111011";
 var departure_station;
 var destination_station = "";
-var products_filter = 1011111111011;
+var products_filter = DEFAULT_PRODUCTS_FILTER;
 var set_num_journeys = 6;
 var set_additional_time = 0; // minutes
 var update_interval = 30000;
@@ -33,95 +34,120 @@ var font_color;
 var board_type = "dep";
 // #endregion
 
-// #region Read URL parameters */
+// #region Read configuration (URL parameters or saved localStorage) */
+const STORAGE_KEY = "oebb_monitor_config";
+const ONLY_TRAINS_KEY = "oebb_monitor_only_trains";
+const NON_TRAIN_INDICES = [6, 7, 8, 9, 10];
 const queryString = window.location.search;
 const urlParams = new URLSearchParams(queryString);
 
-if (urlParams.has("departure_station")) {
-  departure_station = urlParams.get("departure_station");
-}
-if (urlParams.has("destination_station")) {
-  destination_station = urlParams.get("destination_station");
-}
-if (urlParams.has("products_filter")) {
-  products_filter = urlParams.get("products_filter");
-}
-if (urlParams.has("num_journeys")) {
-  set_num_journeys = urlParams.get("num_journeys");
-}
-if (urlParams.has("additional_time")) {
-  set_additional_time = urlParams.get("additional_time");
-}
-if (urlParams.has("update_interval")) {
-  const interval = Number(urlParams.get("update_interval"));
-  if (Number.isFinite(interval) && interval >= 1) update_interval = interval * 1000;
-}
-if (urlParams.has("show_clock")) {
-  if (urlParams.get("show_clock") == "true") {
-    show_clock = true;
+function loadSavedConfig() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
   }
 }
-if (urlParams.has("show_header")) {
-  if (urlParams.get("show_header") == "false") {
-    show_header = false;
+
+function applyConfig(source) {
+  const getVal = (key) => {
+    const val = source(key);
+    return val !== null && val !== undefined && val !== "" ? String(val) : null;
+  };
+  const getBool = (key) => {
+    const val = source(key);
+    if (val === true || val === "true") return true;
+    if (val === false || val === "false") return false;
+    return null;
+  };
+
+  if (getVal("departure_station")) departure_station = getVal("departure_station");
+  const dest = source("destination_station");
+  if (dest !== null && dest !== undefined) destination_station = String(dest);
+  if (getVal("products_filter")) products_filter = getVal("products_filter");
+  if (getVal("num_journeys")) set_num_journeys = getVal("num_journeys");
+  if (getVal("additional_time")) set_additional_time = getVal("additional_time");
+  if (getVal("update_interval")) {
+    const interval = Number(getVal("update_interval"));
+    if (Number.isFinite(interval) && interval >= 1) update_interval = interval * 1000;
   }
+  if (getBool("show_clock") !== null) show_clock = getBool("show_clock");
+  if (getBool("show_header") !== null) show_header = getBool("show_header");
+  if (getBool("show_line") !== null) show_line = getBool("show_line");
+  if (getBool("show_direction") !== null) show_direction = getBool("show_direction");
+  if (getBool("show_platform") !== null) show_platform = getBool("show_platform");
+  if (getVal("font_size")) font_size = getVal("font_size");
+  if (getVal("eq_stops")) eq_stops = getVal("eq_stops");
+  if (getVal("background_color")) background_color = getVal("background_color");
+  if (getVal("font_color")) font_color = getVal("font_color");
+  if (getVal("board_type")) board_type = getVal("board_type");
 }
-if (urlParams.has("show_line")) {
-  if (urlParams.get("show_line") == "true") {
-    show_line = true;
+
+const urlDepStation = urlParams.get("departure_station");
+if (urlDepStation !== null && urlDepStation !== "") {
+  applyConfig((key) => urlParams.get(key));
+} else {
+  const savedConfig = loadSavedConfig();
+  if (savedConfig && typeof savedConfig === "object") {
+    applyConfig((key) => (Object.prototype.hasOwnProperty.call(savedConfig, key) ? savedConfig[key] : null));
   }
-}
-if (urlParams.has("show_direction")) {
-  if (urlParams.get("show_direction") == "false") {
-    show_direction = false;
-  }
-}
-if (urlParams.has("show_platform")) {
-  if (urlParams.get("show_platform") == "true") {
-    show_platform = true;
-  }
-}
-if (urlParams.has("font_size")) {
-  font_size = urlParams.get("font_size");
-}
-if (urlParams.has("eq_stops")) {
-  eq_stops = urlParams.get("eq_stops");
-}
-if (urlParams.has("background_color")) {
-  background_color = urlParams.get("background_color");
-}
-if (urlParams.has("font_color")) {
-  font_color = urlParams.get("font_color");
-}
-if (urlParams.has("board_type")) {
-  board_type = urlParams.get("board_type");
 }
 // #endregion
 
 // #region Variables
-const url_scotty =
-  "https://fahrplan.oebb.at/bin/stboard.exe/dn?L=vs_scotty.vs_liveticker&tickerID=dep&start=yes&eqstops=" +
-  encodeURIComponent(eq_stops) +
-  "&evaId=" +
-  encodeURIComponent(departure_station) +
-  "&dirInput=" +
-  encodeURIComponent(destination_station) +
-  "&showJourneys=" +
-  encodeURIComponent(set_num_journeys) +
-  "&maxJourneys=" +
-  encodeURIComponent(set_num_journeys) +
-  "&additionalTime=" +
-  encodeURIComponent(set_additional_time) +
-  "&productsFilter=" +
-  encodeURIComponent(products_filter) +
-  "&boardType=" +
-  encodeURIComponent(board_type) +
-  "&outputMode=tickerDataOnly";
+const configured_products_filter = String(products_filter);
+
+function isTrainOnlyFilter(filterStr) {
+  const s = String(filterStr);
+  return s.length === 13 && NON_TRAIN_INDICES.every((i) => s[i] === "0");
+}
+
+function applyOnlyTrains(enabled) {
+  if (enabled) {
+    if (configured_products_filter.length === 13) {
+      const chars = configured_products_filter.split("");
+      NON_TRAIN_INDICES.forEach((i) => {
+        chars[i] = "0";
+      });
+      products_filter = chars.join("");
+    } else {
+      products_filter = "1011110000011";
+    }
+  } else {
+    products_filter = isTrainOnlyFilter(configured_products_filter)
+      ? DEFAULT_PRODUCTS_FILTER
+      : configured_products_filter;
+  }
+}
+
+function getScottyUrl() {
+  return (
+    "https://fahrplan.oebb.at/bin/stboard.exe/dn?L=vs_scotty.vs_liveticker&tickerID=dep&start=yes&eqstops=" +
+    encodeURIComponent(eq_stops) +
+    "&evaId=" +
+    encodeURIComponent(departure_station) +
+    "&dirInput=" +
+    encodeURIComponent(destination_station) +
+    "&showJourneys=" +
+    encodeURIComponent(set_num_journeys) +
+    "&maxJourneys=" +
+    encodeURIComponent(set_num_journeys) +
+    "&additionalTime=" +
+    encodeURIComponent(set_additional_time) +
+    "&productsFilter=" +
+    encodeURIComponent(products_filter) +
+    "&boardType=" +
+    encodeURIComponent(board_type) +
+    "&outputMode=tickerDataOnly"
+  );
+}
 
 const error_msg_departure_station_missing =
-  'Departure station must be stated in the URL: "/local/oebb-monitor/index.html?departure_station=1234567"';
+  "No departure station is configured yet. Open the Link Creator to choose a station, or pass ?departure_station=... in the URL.";
 
-const error_msg_departure_station_not_edited = "Change <YOUR_STATION_ID> to your ÖBB station ID in the URL";
+const error_msg_departure_station_not_edited =
+  "Replace <YOUR_STATION_ID> in the URL with your ÖBB station ID, or configure it in the Link Creator.";
 
 const error_msg_no_journeys = "No journeys found";
 
@@ -130,6 +156,8 @@ var loadedFlag = false;
 var journeysObj;
 var last_response = null;
 var last_minutes = null;
+var apiTimer = null;
+var activeRequestId = 0;
 
 var root = document.querySelector(":root");
 // #endregion
@@ -142,28 +170,85 @@ window.addEventListener("load", (event) => {
 
   document.getElementById("current_time").textContent = "";
 
-  if (!urlParams.has("departure_station")) {
-    document.getElementById("current_time").textContent = error_msg_departure_station_missing;
+  if (!departure_station) {
+    ShowSetupMessage("Station Monitor", error_msg_departure_station_missing);
     console.error(error_msg_departure_station_missing);
     return;
   }
   if (departure_station == "<YOUR_STATION_ID>") {
-    document.getElementById("current_time").textContent = error_msg_departure_station_not_edited;
+    ShowSetupMessage("Station Monitor", error_msg_departure_station_not_edited);
     console.error(error_msg_departure_station_not_edited);
     return;
+  }
+
+  const topControls = document.getElementById("top_controls");
+  const onlyTrainsCheckbox = document.getElementById("only_trains_checkbox");
+  if (window.self === window.top) {
+    if (topControls) topControls.style.display = "flex";
+    if (onlyTrainsCheckbox) {
+      let savedOnlyTrains = null;
+      try {
+        savedOnlyTrains = localStorage.getItem(ONLY_TRAINS_KEY);
+      } catch (e) {}
+
+      if (savedOnlyTrains === "true" || savedOnlyTrains === "false") {
+        const enabled = savedOnlyTrains === "true";
+        onlyTrainsCheckbox.checked = enabled;
+        applyOnlyTrains(enabled);
+      } else {
+        onlyTrainsCheckbox.checked = isTrainOnlyFilter(configured_products_filter);
+      }
+
+      onlyTrainsCheckbox.addEventListener("change", () => {
+        const enabled = onlyTrainsCheckbox.checked;
+        applyOnlyTrains(enabled);
+        try {
+          localStorage.setItem(ONLY_TRAINS_KEY, String(enabled));
+        } catch (e) {}
+        last_response = null;
+        CallAPI();
+      });
+    }
   }
 
   setInterval(GetLatestTime, 5000);
   CallAPI();
 });
 
+function ShowSetupMessage(titleText, bodyText) {
+  const container = document.getElementById("tableContainer");
+  container.textContent = "";
+
+  const card = document.createElement("div");
+  card.className = "setup-card";
+
+  const title = document.createElement("h1");
+  title.className = "setup-title";
+  title.textContent = titleText;
+
+  const text = document.createElement("p");
+  text.className = "setup-text";
+  text.textContent = bodyText;
+
+  const link = document.createElement("a");
+  link.className = "setup-button";
+  link.href = "./creator/";
+  link.textContent = "Open Link Creator";
+
+  card.appendChild(title);
+  card.appendChild(text);
+  card.appendChild(link);
+  container.appendChild(card);
+}
+
 function RemoveScottyScript() {
   const oldScript = document.querySelector("script[data-id='scotty_jsonp']");
   if (oldScript) oldScript.remove();
 }
 
-function HandleResponse() {
-  setTimeout(CallAPI, update_interval);
+function HandleResponse(requestId) {
+  if (requestId !== activeRequestId) return;
+  apiTimer = setTimeout(CallAPI, update_interval);
 
   if (typeof journeysObj === "undefined") {
     document.getElementById("info").textContent = "update failed";
@@ -182,18 +267,22 @@ function HandleResponse() {
   RemoveScottyScript();
 }
 
-function HandleRequestError() {
+function HandleRequestError(requestId) {
+  if (requestId !== activeRequestId) return;
   document.getElementById("info").textContent = "update failed";
   RemoveScottyScript();
-  setTimeout(CallAPI, update_interval);
+  apiTimer = setTimeout(CallAPI, update_interval);
 }
 
 function CallAPI() {
+  clearTimeout(apiTimer);
+  RemoveScottyScript();
+  const requestId = ++activeRequestId;
   var scriptElt = document.createElement("script");
   scriptElt.setAttribute("data-id", "scotty_jsonp");
-  scriptElt.onload = HandleResponse;
-  scriptElt.onerror = HandleRequestError;
-  scriptElt.src = url_scotty;
+  scriptElt.onload = () => HandleResponse(requestId);
+  scriptElt.onerror = () => HandleRequestError(requestId);
+  scriptElt.src = getScottyUrl();
   document.body.appendChild(scriptElt);
 
   document.getElementById("info").textContent = "updating";
@@ -223,10 +312,20 @@ function GetCurrentTimeInHH_MMFormat() {
   return _current_hours + ":" + _current_minutes;
 }
 
+let htmlDecoder = null;
+function decodeHtmlEntities(text) {
+  if (text === null || text === undefined) return "";
+  if (!htmlDecoder) htmlDecoder = document.createElement("textarea");
+  htmlDecoder.innerHTML = String(text);
+  return htmlDecoder.value;
+}
+
 function UpdateTable(response) {
   const json_data = response;
   // Use JSON data
-  if (json_data.journey == undefined) {
+  if (!json_data.journey || json_data.journey.length === 0) {
+    const myTable = document.getElementById("table");
+    if (myTable != null) myTable.remove();
     document.getElementById("current_time").textContent = error_msg_no_journeys;
     return;
   }
@@ -234,6 +333,8 @@ function UpdateTable(response) {
 
   if (show_clock == true) {
     document.getElementById("current_time").textContent = GetCurrentTimeInHH_MMFormat();
+  } else {
+    document.getElementById("current_time").textContent = "";
   }
   // create table element
   var table = document.createElement("table");
@@ -281,12 +382,13 @@ function UpdateTable(response) {
 
   for (let i = 0; i < num_journeys; i++) {
     // Get data from JSON
-    const scheduled_departure_time = json_data.journey[i].ti;
-    const actual_departure_time = json_data.journey[i].rt?.dlt;
+    const scheduled_departure_time = decodeHtmlEntities(json_data.journey[i].ti);
+    const actual_departure_time =
+      json_data.journey[i].rt?.dlt != undefined ? decodeHtmlEntities(json_data.journey[i].rt.dlt) : undefined;
     const status = json_data.journey[i].rt?.status;
-    const line = json_data.journey[i].pr;
-    const direction = json_data.journey[i].st;
-    const platform = json_data.journey[i].tr;
+    const line = decodeHtmlEntities(json_data.journey[i].pr);
+    const direction = decodeHtmlEntities(json_data.journey[i].st);
+    const platform = decodeHtmlEntities(json_data.journey[i].tr);
 
     // Table
     var dataRow = document.createElement("tr");

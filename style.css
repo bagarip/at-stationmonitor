@@ -95,6 +95,136 @@ tr:nth-of-type(2n) {
   background: hsl(0 0% 0% / 0.2); /* Set background for even rows */
 }
 
+#top_controls {
+  position: fixed;
+  right: 12px;
+  top: 10px;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+#top_controls:hover,
+#top_controls:focus-within,
+#top_controls:active {
+  opacity: 0.95;
+}
+
+#only_trains_toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--font-color);
+  font-size: clamp(12px, 1.3vw, 15px);
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+#only_trains_checkbox {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle_track {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: background-color 0.2s;
+}
+
+.toggle_track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s;
+}
+
+#only_trains_checkbox:checked + .toggle_track {
+  background: #3c7ee0;
+}
+
+#only_trains_checkbox:checked + .toggle_track::after {
+  transform: translateX(13px);
+}
+
+#only_trains_checkbox:focus-visible + .toggle_track {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+#settings_link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: var(--font-color);
+  text-decoration: none;
+  border-radius: 50%;
+}
+
+.setup-card {
+  position: relative;
+  top: 12vh;
+  max-width: min(520px, calc(100vw - 32px));
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 2em;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  font-size: clamp(14px, 2vw, 18px);
+  line-height: 1.5;
+}
+
+.setup-title {
+  margin: 0 0 0.6em;
+  font-size: 1.4em;
+  font-weight: 600;
+}
+
+.setup-text {
+  margin: 0 0 1.4em;
+  opacity: 0.85;
+}
+
+.setup-button {
+  display: inline-block;
+  padding: 0.7em 1.4em;
+  background-color: #0045ad;
+  color: #ffffff;
+  text-decoration: none;
+  border: 1px solid #3c7ee0;
+  border-radius: 8px;
+  font-size: 1em;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+
+.setup-button:hover,
+.setup-button:focus-visible {
+  background-color: #1258c4;
+}
+
 /* 
 .minutes_left {
   text-align: right;
