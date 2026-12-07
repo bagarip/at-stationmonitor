@@ -289,9 +289,9 @@ function collectConfig() {
     board_type: ELEM_RADIO_DEPARTURE.checked ? "dep" : "arr",
     products_filter: productsFilter,
     update_interval: ELEM_INPUT_UPDATE_INTERVAL.value.trim(),
-    font_color: ELEM_CHECKBOX_TEXT_COLOR.checked ? ELEM_INPUT_TEXT_COLOR.value.replace("#", "") : "",
+    font_color: ELEM_CHECKBOX_TEXT_COLOR.checked ? normalizeHexColor(ELEM_INPUT_TEXT_COLOR.value)?.slice(1) || "" : "",
     background_color: ELEM_CHECKBOX_BACKGROUND_COLOR.checked
-      ? ELEM_INPUT_BACKGROUND_COLOR.value.replace("#", "")
+      ? normalizeHexColor(ELEM_INPUT_BACKGROUND_COLOR.value)?.slice(1) || ""
       : "",
     font_size: ELEM_CHECKBOX_TEXT_SIZE.checked ? ELEM_INPUT_TEXT_SIZE.value.trim() : "",
     show_clock: ELEM_CHECKBOX_SHOW_CLOCK.checked,
@@ -300,6 +300,18 @@ function collectConfig() {
     show_direction: ELEM_CHECKBOX_SHOW_DIRECTION.checked,
     show_platform: ELEM_CHECKBOX_SHOW_PLATFORM.checked,
   };
+}
+
+function normalizeHexColor(value) {
+  const color = String(value).trim().replace(/^#/, "");
+  return /^[0-9A-Fa-f]{6}$/.test(color) ? "#" + color : "";
+}
+
+function updateColorPreview(input, previewId) {
+  const color = normalizeHexColor(input.value);
+  const preview = document.getElementById(previewId);
+  preview.style.backgroundColor = color || "transparent";
+  input.setAttribute("aria-invalid", String(!color));
 }
 
 function generateURL() {
@@ -385,19 +397,21 @@ function applySavedConfig(config) {
   const hexRegex = /^[0-9A-Fa-f]{6}$/;
   if (config.background_color) {
     ELEM_CHECKBOX_BACKGROUND_COLOR.checked = true;
-    const cleanBg = String(config.background_color).replace(/^#/, "");
-    if (hexRegex.test(cleanBg)) ELEM_INPUT_BACKGROUND_COLOR.value = "#" + cleanBg;
+    const cleanBg = normalizeHexColor(config.background_color);
+    if (cleanBg) ELEM_INPUT_BACKGROUND_COLOR.value = cleanBg;
   } else {
     ELEM_CHECKBOX_BACKGROUND_COLOR.checked = false;
   }
+  updateColorPreview(ELEM_INPUT_BACKGROUND_COLOR, "background-color-preview");
 
   if (config.font_color) {
     ELEM_CHECKBOX_TEXT_COLOR.checked = true;
-    const cleanFg = String(config.font_color).replace(/^#/, "");
-    if (hexRegex.test(cleanFg)) ELEM_INPUT_TEXT_COLOR.value = "#" + cleanFg;
+    const cleanFg = normalizeHexColor(config.font_color);
+    if (cleanFg) ELEM_INPUT_TEXT_COLOR.value = cleanFg;
   } else {
     ELEM_CHECKBOX_TEXT_COLOR.checked = false;
   }
+  updateColorPreview(ELEM_INPUT_TEXT_COLOR, "text-color-preview");
 
   if (config.font_size) {
     ELEM_CHECKBOX_TEXT_SIZE.checked = true;
@@ -445,6 +459,8 @@ function clearSavedConfig() {
 }
 
 window.addEventListener("load", () => {
+  updateColorPreview(ELEM_INPUT_BACKGROUND_COLOR, "background-color-preview");
+  updateColorPreview(ELEM_INPUT_TEXT_COLOR, "text-color-preview");
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {

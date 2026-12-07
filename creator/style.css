@@ -57,8 +57,25 @@ input[type="radio"] {
   margin-right: 0.7rem;
 }
 
-input[type="color"] {
-  margin-right: 0.7rem;
+.color-picker-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0.4rem;
+}
+
+.color-input {
+  width: 8ch;
+  text-transform: uppercase;
+}
+
+.color-preview {
+  display: inline-block;
+  flex: 0 0 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid white;
+  border-radius: 2px;
 }
 
 .input-text-not-full-width {

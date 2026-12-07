@@ -347,8 +347,20 @@
               id="checkbox-background-color"
               name="checkbox-background-color"
               onchange="generateURL()" />Custom background color
-            <input type="color" id="input-background-color" name="input-background-color" onchange="generateURL()"
-          /></label>
+            <span class="color-picker-control">
+              <input
+                type="text"
+                class="color-input"
+                id="input-background-color"
+                name="input-background-color"
+                value="#2b2e33"
+                maxlength="7"
+                pattern="#?[0-9A-Fa-f]{6}"
+                aria-label="Background color in hexadecimal"
+                oninput="updateColorPreview(this, 'background-color-preview'); generateURL()" />
+              <span id="background-color-preview" class="color-preview" aria-hidden="true"></span>
+            </span>
+          </label>
         </div>
         <div>
           <label for="checkbox-text-color"
@@ -357,8 +369,20 @@
               id="checkbox-text-color"
               name="checkbox-text-color"
               onchange="generateURL()" />Custom text color
-            <input type="color" id="input-text-color" name="input-text-color" onchange="generateURL()"
-          /></label>
+            <span class="color-picker-control">
+              <input
+                type="text"
+                class="color-input"
+                id="input-text-color"
+                name="input-text-color"
+                value="#ffffff"
+                maxlength="7"
+                pattern="#?[0-9A-Fa-f]{6}"
+                aria-label="Text color in hexadecimal"
+                oninput="updateColorPreview(this, 'text-color-preview'); generateURL()" />
+              <span id="text-color-preview" class="color-preview" aria-hidden="true"></span>
+            </span>
+          </label>
         </div>
         <div>
           <label for="checkbox-text-size"
