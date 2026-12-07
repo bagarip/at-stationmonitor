@@ -366,6 +366,8 @@ function initColorPickers() {
     ELEM_INPUT_TEXT_COLOR.value = color.toHEXA().toString().slice(0, 7);
     generateURL(false);
   });
+  colorPickers.background.on("save", () => colorPickers.background.hide());
+  colorPickers.text.on("save", () => colorPickers.text.hide());
   colorPickers.background.on("hide", () => generateURL());
   colorPickers.text.on("hide", () => generateURL());
 }
@@ -452,7 +454,6 @@ function applySavedConfig(config) {
   if (typeof config.show_direction === "boolean") ELEM_CHECKBOX_SHOW_DIRECTION.checked = config.show_direction;
   if (typeof config.show_platform === "boolean") ELEM_CHECKBOX_SHOW_PLATFORM.checked = config.show_platform;
 
-  const hexRegex = /^[0-9A-Fa-f]{6}$/;
   if (config.background_color) {
     ELEM_CHECKBOX_BACKGROUND_COLOR.checked = true;
     const cleanBg = normalizeHexColor(config.background_color);
