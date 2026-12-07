@@ -76,6 +76,8 @@ const ELEM_SAVE_STATUS = document.getElementById("save-status");
 const STORAGE_KEY = "oebb_monitor_config";
 const ONLY_TRAINS_KEY = "oebb_monitor_only_trains";
 
+const colorPickers = {};
+
 let statusTimeout;
 let busy = false;
 let queue = false;
@@ -307,14 +309,68 @@ function normalizeHexColor(value) {
   return /^[0-9A-Fa-f]{6}$/.test(color) ? "#" + color : "";
 }
 
-function updateColorPreview(input, previewId) {
+function updateColorPreview(input, pickerName) {
   const color = normalizeHexColor(input.value);
-  const preview = document.getElementById(previewId);
-  preview.style.backgroundColor = color || "transparent";
-  input.setAttribute("aria-invalid", String(!color));
+  if (color && colorPickers[pickerName]) colorPickers[pickerName].setColor(color, true);
 }
 
-function generateURL() {
+function initColorPickers() {
+  const swatches = [
+    "#000000",
+    "#ffffff",
+    "#2b2e33",
+    "#f3f4f6",
+    "#ef4444",
+    "#f97316",
+    "#eab308",
+    "#22c55e",
+    "#14b8a6",
+    "#3b82f6",
+    "#6366f1",
+    "#ec4899",
+  ];
+  const options = {
+    theme: "classic",
+    appClass: "monitor-color-picker",
+    lockOpacity: true,
+    comparison: false,
+    swatches,
+    components: {
+      preview: true,
+      opacity: false,
+      hue: true,
+      interaction: {
+        hex: true,
+        input: true,
+        save: true,
+      },
+    },
+  };
+
+  colorPickers.background = Pickr.create({
+    ...options,
+    el: "#background-color-picker",
+    default: ELEM_INPUT_BACKGROUND_COLOR.value,
+  });
+  colorPickers.text = Pickr.create({
+    ...options,
+    el: "#text-color-picker",
+    default: ELEM_INPUT_TEXT_COLOR.value,
+  });
+
+  colorPickers.background.on("change", (color) => {
+    ELEM_INPUT_BACKGROUND_COLOR.value = color.toHEXA().toString().slice(0, 7);
+    generateURL(false);
+  });
+  colorPickers.text.on("change", (color) => {
+    ELEM_INPUT_TEXT_COLOR.value = color.toHEXA().toString().slice(0, 7);
+    generateURL(false);
+  });
+  colorPickers.background.on("hide", () => generateURL());
+  colorPickers.text.on("hide", () => generateURL());
+}
+
+function generateURL(updatePreview = true) {
   const config = collectConfig();
 
   const params = new URLSearchParams();
@@ -336,6 +392,8 @@ function generateURL() {
 
   const urlScotty = getMonitorBaseUrl() + "?" + params.toString();
   ELEM_INPUT_URL.value = urlScotty;
+
+  if (!updatePreview) return;
 
   if (config.departure_station) {
     ELEM_IFRAME_PREVIEW.src = urlScotty;
@@ -402,7 +460,7 @@ function applySavedConfig(config) {
   } else {
     ELEM_CHECKBOX_BACKGROUND_COLOR.checked = false;
   }
-  updateColorPreview(ELEM_INPUT_BACKGROUND_COLOR, "background-color-preview");
+  updateColorPreview(ELEM_INPUT_BACKGROUND_COLOR, "background");
 
   if (config.font_color) {
     ELEM_CHECKBOX_TEXT_COLOR.checked = true;
@@ -411,7 +469,7 @@ function applySavedConfig(config) {
   } else {
     ELEM_CHECKBOX_TEXT_COLOR.checked = false;
   }
-  updateColorPreview(ELEM_INPUT_TEXT_COLOR, "text-color-preview");
+  updateColorPreview(ELEM_INPUT_TEXT_COLOR, "text");
 
   if (config.font_size) {
     ELEM_CHECKBOX_TEXT_SIZE.checked = true;
@@ -459,8 +517,9 @@ function clearSavedConfig() {
 }
 
 window.addEventListener("load", () => {
-  updateColorPreview(ELEM_INPUT_BACKGROUND_COLOR, "background-color-preview");
-  updateColorPreview(ELEM_INPUT_TEXT_COLOR, "text-color-preview");
+  initColorPickers();
+  updateColorPreview(ELEM_INPUT_BACKGROUND_COLOR, "background");
+  updateColorPreview(ELEM_INPUT_TEXT_COLOR, "text");
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {

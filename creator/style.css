@@ -60,22 +60,24 @@ input[type="radio"] {
 .color-picker-control {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
   margin-left: 0.4rem;
 }
 
-.color-input {
-  width: 8ch;
-  text-transform: uppercase;
+.color-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.color-preview {
-  display: inline-block;
-  flex: 0 0 1.25rem;
-  width: 1.25rem;
-  height: 1.25rem;
+.color-picker-control .pcr-button {
+  width: 2rem;
+  height: 2rem;
   border: 1px solid white;
   border-radius: 2px;
+}
+
+.pcr-app.monitor-color-picker {
+  z-index: 1000;
 }
 
 .input-text-not-full-width {

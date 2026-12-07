@@ -7,7 +7,7 @@ This monitor shows you the departure times of your public transportation station
 Example of the monitor: [OEBB Monitor v2](https://bagarip.github.io/at-stationmonitor/?departure_station=1290401&show_line=true&show_clock=false&show_header=true)
 
 # Personalize your Monitor
-You can modify the ÖBB monitor by adding parameters to the URL. Use the built-in [OEBB Link Creator](https://bagarip.github.io/at-stationmonitor/creator/) (based on [Dave2ooo/oebb-link-creator](https://github.com/Dave2ooo/oebb-link-creator)) to configure it interactively, generate a shareable URL, or save the configuration directly to your device (`localStorage`) so the monitor works at the root URL without query parameters.
+You can modify the ÖBB monitor by adding parameters to the URL. This [OEBB Link Creator](https://dave2ooo.github.io/oebb-link-creator/html/mode1.html) makes it easy to do so.
  
 The following example URL updates data from Scotty every **60 seconds** and shows you the next **7 connections** from **Wien Hbf** to **Wien Floridsdorf Bahnhof** that departure in after **5 minutes** from now.
   
